@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +53,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -175,6 +180,14 @@ private fun GridScreen(
     )
     val scope = rememberCoroutineScope()
     var showView by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current
+    val version = remember {
+        try {
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 
     LaunchedEffect(pagerState.currentPage) { onPage(pagerState.currentPage) }
     LaunchedEffect(pageCount) {
@@ -184,7 +197,7 @@ private fun GridScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Kameras") },
+                title = { Text("Kameras  v$version") },
                 actions = {
                     TextButton(onClick = onScan) { Text("Suche") }
                     TextButton(onClick = onAdd) { Text("Neu") }
@@ -339,12 +352,28 @@ private fun FullScreen(camera: Camera, onBack: () -> Unit, onEdit: () -> Unit) {
         }
     }
 
+    // Digitaler Zoom: Zwei-Finger-Zoom, Verschieben mit einem Finger, Doppeltipp = zurücksetzen
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+
     val uri = camera.rtspUri(useMain)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clipToBounds(),
+    ) {
         if (uri != null) {
             CameraPlayer(
                 uri = uri,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = zoom,
+                        scaleY = zoom,
+                        translationX = shift.x,
+                        translationY = shift.y,
+                    ),
                 muted = muted,
                 reloadKey = reloadKey,
                 onError = { msg ->
@@ -355,6 +384,31 @@ private fun FullScreen(camera: Camera, onBack: () -> Unit, onEdit: () -> Unit) {
                 },
             )
         }
+
+        // Durchsichtige Fläche über dem Video: nimmt die Zoom-Gesten entgegen.
+        // Die Bedienelemente (Tasten, Pfeile) liegen darüber und bekommen ihre Berührungen zuerst.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = {
+                        zoom = 1f
+                        shift = Offset.Zero
+                    })
+                }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, p, z, _ ->
+                        val s = (zoom * z).coerceIn(1f, 8f)
+                        val mx = size.width * (s - 1f) / 2f
+                        val my = size.height * (s - 1f) / 2f
+                        zoom = s
+                        shift = Offset(
+                            (shift.x + p.x).coerceIn(-mx, mx),
+                            (shift.y + p.y).coerceIn(-my, my),
+                        )
+                    }
+                },
+        )
 
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
             Row(
@@ -368,6 +422,14 @@ private fun FullScreen(camera: Camera, onBack: () -> Unit, onEdit: () -> Unit) {
                 TextButton(onClick = onBack) { Text("Zurück") }
                 Text(camera.name, color = Color.White)
                 TextButton(onClick = onEdit) { Text("Bearbeiten") }
+            }
+            if (zoom > 1.01f) {
+                Text(
+                    "Zoom %.1fx - Doppeltipp zum Zurücksetzen".format(zoom),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.background(Color(0x99000000)).padding(6.dp),
+                )
             }
             notice?.let {
                 Text(
