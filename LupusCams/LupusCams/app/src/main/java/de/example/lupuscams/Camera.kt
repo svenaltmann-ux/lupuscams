@@ -24,6 +24,8 @@ data class Camera(
     val onvifPort: Int = 80,
     /** Art der Schwenk-Steuerung: PTZ_ONVIF oder PTZ_FOSCAM. */
     val ptzMode: String = PTZ_ONVIF,
+    /** RTP über UDP statt TCP (kann bei WLAN-Aussetzern flüssiger laufen). */
+    val udp: Boolean = false,
 ) {
     fun rtspUri(main: Boolean): Uri? {
         if (host.isBlank()) return null

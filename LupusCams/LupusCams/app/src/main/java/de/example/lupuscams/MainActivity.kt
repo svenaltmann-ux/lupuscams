@@ -34,6 +34,7 @@ class MainActivity : FragmentActivity() {
         // Kein Screenshot / keine Vorschau im App-Wechsler
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
 
+        CrashLog.install(applicationContext)
         val store = CameraStore(applicationContext)
         setContent {
             if (unlocked) {

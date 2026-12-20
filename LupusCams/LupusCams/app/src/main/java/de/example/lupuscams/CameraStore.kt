@@ -36,6 +36,7 @@ class CameraStore(context: Context) {
                     ptz = o.optBoolean("ptz", false),
                     onvifPort = o.optInt("onvifPort", 80),
                     ptzMode = o.optString("ptzMode", Camera.PTZ_ONVIF),
+                    udp = o.optBoolean("udp", false),
                 )
             }
         } catch (e: Exception) {
@@ -59,6 +60,7 @@ class CameraStore(context: Context) {
                     .put("ptz", c.ptz)
                     .put("onvifPort", c.onvifPort)
                     .put("ptzMode", c.ptzMode)
+                    .put("udp", c.udp)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()

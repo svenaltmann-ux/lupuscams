@@ -92,7 +92,31 @@ fun CamApp(store: CameraStore) {
 
     BackHandler(enabled = screen != Screen.Grid) { screen = Screen.Grid }
 
+    val crashContext = LocalContext.current
+    var crashText by remember { mutableStateOf(CrashLog.read(crashContext)) }
+
     MaterialTheme(colorScheme = darkColorScheme()) {
+        crashText?.let { txt ->
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Die App ist abgestürzt") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            "Bitte einen Screenshot von diesem Text schicken (Passwörter sind unkenntlich gemacht).",
+                            fontSize = 12.sp,
+                        )
+                        Text(txt.take(3500), fontSize = 10.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        CrashLog.clear(crashContext)
+                        crashText = null
+                    }) { Text("Schließen") }
+                },
+            )
+        }
         Surface(modifier = Modifier.fillMaxSize()) {
             when (val s = screen) {
                 Screen.Grid -> GridScreen(
@@ -303,7 +327,7 @@ private fun CameraTile(cam: Camera, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxSize().clickable { onClick() }) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (uri != null) {
-                CameraPlayer(uri = uri, modifier = Modifier.fillMaxSize(), muted = true)
+                CameraPlayer(uri = uri, modifier = Modifier.fillMaxSize(), muted = true, useUdp = cam.udp)
             } else {
                 Text(
                     "Nicht eingerichtet\nTippen zum Einrichten",
@@ -375,6 +399,7 @@ private fun FullScreen(camera: Camera, onBack: () -> Unit, onEdit: () -> Unit) {
                         translationY = shift.y,
                     ),
                 muted = muted,
+                useUdp = camera.udp,
                 reloadKey = reloadKey,
                 onError = { msg ->
                     if (useMain) {
@@ -533,6 +558,7 @@ private fun EditScreen(
     var ptz by remember { mutableStateOf(camera.ptz) }
     var onvifPort by remember { mutableStateOf(camera.onvifPort.toString()) }
     var ptzMode by remember { mutableStateOf(camera.ptzMode) }
+    var udp by remember { mutableStateOf(camera.udp) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     Column(
@@ -595,6 +621,10 @@ private fun EditScreen(
             Text("  Im Vollbild gleich den Substream zeigen")
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = udp, onCheckedChange = { udp = it })
+            Text("  RTP über UDP statt TCP (bei stehendem Bild probieren)")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = ptz, onCheckedChange = { ptz = it })
             Text("  Schwenken/Neigen")
         }
@@ -626,6 +656,7 @@ private fun EditScreen(
                         ptz = ptz,
                         onvifPort = onvifPort.toIntOrNull() ?: 80,
                         ptzMode = ptzMode,
+                        udp = udp,
                     )
                 )
             }) { Text("Speichern") }

@@ -25,7 +25,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -35,6 +37,9 @@ import androidx.media3.ui.PlayerView
  * muted = true schaltet die Tonspur ganz ab (Kacheln); false spielt den Ton ab (Vollbild).
  * reloadKey: wird er erhöht, verbindet sich der Player neu.
  * onError: wird mit einer kurzen Fehlerbeschreibung aufgerufen.
+ *
+ * Meldet der Hardware-Decoder des Handys einen Fehler (z. B. "Decoder failed: c2.exynos.hevc.decoder"),
+ * startet der Player einmal automatisch neu und nutzt dann einen Software-Decoder.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -43,17 +48,29 @@ fun CameraPlayer(
     modifier: Modifier = Modifier,
     muted: Boolean = true,
     reloadKey: Int = 0,
+    useUdp: Boolean = false,
     onError: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var buffering by remember(uri, reloadKey) { mutableStateOf(true) }
     var error by remember(uri, reloadKey) { mutableStateOf<String?>(null) }
+    var softwareOnly by remember(uri, reloadKey) { mutableStateOf(false) }
 
-    val player = remember(uri, reloadKey) {
-        ExoPlayer.Builder(context)
+    val player = remember(uri, reloadKey, softwareOnly, useUdp) {
+        val renderers = DefaultRenderersFactory(context).apply {
+            setEnableDecoderFallback(true)
+            if (softwareOnly) {
+                setMediaCodecSelector { mimeType, secure, tunneling ->
+                    val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+                    val soft = all.filter { it.softwareOnly }
+                    if (soft.isNotEmpty()) soft else all
+                }
+            }
+        }
+        ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(
                 RtspMediaSource.Factory()
-                    .setForceUseRtpTcp(true)
+                    .setForceUseRtpTcp(!useUdp)
                     .setTimeoutMs(10_000)
             )
             .build()
@@ -65,10 +82,14 @@ fun CameraPlayer(
     }
 
     LaunchedEffect(player, muted) {
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted)
-            .build()
+        try {
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted)
+                .build()
+        } catch (e: Exception) {
+            // Player wurde in der Zwischenzeit schon freigegeben
+        }
     }
 
     DisposableEffect(player) {
@@ -79,6 +100,17 @@ fun CameraPlayer(
             }
 
             override fun onPlayerError(e: PlaybackException) {
+                val decoderProblem =
+                    e.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                        e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                        e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                        e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+                if (decoderProblem && !softwareOnly) {
+                    // Einmal mit Software-Decoder neu versuchen
+                    softwareOnly = true
+                    buffering = true
+                    return
+                }
                 val cause = e.cause?.message?.take(80)
                 val text = if (cause.isNullOrBlank()) e.errorCodeName else "${e.errorCodeName}: $cause"
                 error = "Keine Verbindung ($text)"
