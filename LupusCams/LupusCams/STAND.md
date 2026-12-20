@@ -1,4 +1,6 @@
-# Lupus Cams – Projektstand (Version 2.5, Stand 20.12.2026)
+# Lupus Cams – Projektstand (Version 2.6, Stand 20.12.2026)
+
+Neu in 2.6: Pro Kamera lässt sich der VLC-Abspieler (libVLC 3.6.0, `VlcPlayer.kt`) statt des Standard-Abspielers (Media3/ExoPlayer, `CameraPlayer.kt`, dort jetzt `ExoCameraPlayer`) wählen. Grund: Die Tapo C200 lief in VLC (PC und Handy) ruhig, im ExoPlayer blieb das Bild 4–8 Sekunden stehen (TCP) bzw. sprang (UDP). Das Projekt wird jetzt direkt im GitHub-Repository gepflegt (Claude hat Zugriff auf svenaltmann-ux/lupuscams, das Repository ist öffentlich).
 
 Neu in 2.5 (enthält 2.4): Absturzbericht (`CrashLog.kt`, wird nach einem Absturz beim nächsten Start angezeigt), Schalter „RTP über UDP statt TCP" pro Kamera (gedacht für die Tapo C200, deren Bild 4–8 Sekunden stehen blieb; Ton lief weiter). Tapo C200: Port 554, Pfad `/stream1|/stream2`, Benutzer und Passwort = Kamerakonto aus der Tapo-App. Hintergrund: Version 2.3 stürzte auf dem Samsung A57 öfter ab, Ursache unbekannt.
 

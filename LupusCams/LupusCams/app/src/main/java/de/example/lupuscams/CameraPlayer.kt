@@ -43,7 +43,7 @@ import androidx.media3.ui.PlayerView
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun CameraPlayer(
+fun ExoCameraPlayer(
     uri: Uri,
     modifier: Modifier = Modifier,
     muted: Boolean = true,

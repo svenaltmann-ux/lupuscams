@@ -26,6 +26,8 @@ data class Camera(
     val ptzMode: String = PTZ_ONVIF,
     /** RTP über UDP statt TCP (kann bei WLAN-Aussetzern flüssiger laufen). */
     val udp: Boolean = false,
+    /** VLC-Abspieler (libVLC) statt Standard-Abspieler verwenden. */
+    val vlc: Boolean = false,
 ) {
     fun rtspUri(main: Boolean): Uri? {
         if (host.isBlank()) return null

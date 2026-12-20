@@ -327,7 +327,7 @@ private fun CameraTile(cam: Camera, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxSize().clickable { onClick() }) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (uri != null) {
-                CameraPlayer(uri = uri, modifier = Modifier.fillMaxSize(), muted = true, useUdp = cam.udp)
+                CameraPlayer(uri = uri, modifier = Modifier.fillMaxSize(), muted = true, useUdp = cam.udp, useVlc = cam.vlc)
             } else {
                 Text(
                     "Nicht eingerichtet\nTippen zum Einrichten",
@@ -400,6 +400,7 @@ private fun FullScreen(camera: Camera, onBack: () -> Unit, onEdit: () -> Unit) {
                     ),
                 muted = muted,
                 useUdp = camera.udp,
+                useVlc = camera.vlc,
                 reloadKey = reloadKey,
                 onError = { msg ->
                     if (useMain) {
@@ -559,6 +560,7 @@ private fun EditScreen(
     var onvifPort by remember { mutableStateOf(camera.onvifPort.toString()) }
     var ptzMode by remember { mutableStateOf(camera.ptzMode) }
     var udp by remember { mutableStateOf(camera.udp) }
+    var vlc by remember { mutableStateOf(camera.vlc) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     Column(
@@ -625,6 +627,10 @@ private fun EditScreen(
             Text("  RTP über UDP statt TCP (bei stehendem Bild probieren)")
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = vlc, onCheckedChange = { vlc = it })
+            Text("  VLC-Abspieler verwenden (bei ruckelndem Bild, z. B. Tapo)")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = ptz, onCheckedChange = { ptz = it })
             Text("  Schwenken/Neigen")
         }
@@ -657,6 +663,7 @@ private fun EditScreen(
                         onvifPort = onvifPort.toIntOrNull() ?: 80,
                         ptzMode = ptzMode,
                         udp = udp,
+                        vlc = vlc,
                     )
                 )
             }) { Text("Speichern") }
