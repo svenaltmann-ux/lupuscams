@@ -610,6 +610,14 @@ private fun EditScreen(
             ptzMode = Camera.PTZ_FOSCAM
             onvifPort = "80"
         }) { Text("Vorlage Foscam / LE200") }
+        OutlinedButton(onClick = {
+            // Vorlage für Reolink (z. B. E1 Zoom): RTSP 554, Steuerung per ONVIF auf Port 8000
+            port = "554"
+            path = Camera.PATH_REOLINK
+            ptz = true
+            ptzMode = Camera.PTZ_ONVIF
+            onvifPort = "8000"
+        }) { Text("Vorlage Reolink") }
         Text(
             "Standard passt für Lupus LE202/LE204/LE232 und Imou. Falls das Bild nicht kommt, " +
                 "\"Mit ONVIF-Zusatz\" probieren (z. B. LE221). Die LE200 ist eine Foscam FI9821: dafür " +

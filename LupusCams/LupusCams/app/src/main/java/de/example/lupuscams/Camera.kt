@@ -51,6 +51,7 @@ data class Camera(
         const val PATH_STANDARD = "/cam/realmonitor?channel=1&subtype=%d"
         const val PATH_ONVIF = "/cam/realmonitor?channel=1&subtype=%d&unicast=true&proto=Onvif"
         const val PATH_FOSCAM = "/videoMain|/videoSub"
+        const val PATH_REOLINK = "/h264Preview_01_main|/h264Preview_01_sub"
         const val DEFAULT_PATH = PATH_STANDARD
         const val PTZ_ONVIF = "onvif"
         const val PTZ_FOSCAM = "foscam"
